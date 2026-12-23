@@ -1,0 +1,182 @@
+namespace paste_blood_workers
+
+@derive(artery.Template)
+@artery.html("""
+    <!doctype html>
+    <html lang="en">
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#f5f3ee">
+        <meta name="description" content="A quiet place for text that needs a link.">
+        <meta name="referrer" content="no-referrer">
+        <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'">
+        <title>Paste / a little room for text</title>
+        <link rel="stylesheet" href="/style.css">
+        <script src="/app.js" defer></script>
+      </head>
+      <body>
+        <header class="topbar">
+          <a class="wordmark" href="/" aria-label="Paste home"><span class="mark" aria-hidden="true">p.</span><span>paste</span></a>
+          <div class="top-actions">
+            <span class="privacy"><i aria-hidden="true"></i> unlisted · permanent</span>
+            <button class="icon-button" id="theme" type="button" aria-label="Switch color theme" title="Switch color theme">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9c0-.5-.4-.9-.9-.8A7 7 0 0 1 12.8 3.9c.1-.5-.3-.9-.8-.9Z"/></svg>
+            </button>
+          </div>
+        </header>
+        <main>
+          <section class="intro" aria-labelledby="page-title">
+            <div>
+              <p class="eyebrow" id="mode">A small place for text</p>
+              <h1 id="page-title">Say it plainly.</h1>
+              <p class="subtitle" id="subtitle">A note, a snippet, a thought. Paste it here and pass along the link.</p>
+            </div>
+            <button class="new-button" id="new" type="button"><span aria-hidden="true">＋</span> New paste <kbd>⌘ N</kbd></button>
+          </section>
+          <section class="workspace" aria-label="Paste editor">
+            <div class="editor-head">
+              <div class="file-label"><span class="file-dot" aria-hidden="true"></span><span id="file-name">untitled.txt</span><span class="unsaved" id="unsaved" aria-label="Unsaved changes"></span></div>
+              <div class="editor-meta"><span>PLAIN TEXT</span><span class="meta-sep">/</span><span id="char-count">0 chars</span></div>
+            </div>
+            <div class="editor-wrap" id="editor-wrap">
+              <div class="gutter" id="gutter" aria-hidden="true"><span>1</span></div>
+              <textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Paste text" placeholder="Start with whatever's on your mind…" wrap="off"></textarea>
+              <pre class="viewer" id="viewer" aria-label="Paste contents" hidden><code id="view-text"></code></pre>
+            </div>
+            <div class="editor-foot">
+              <span class="hint"><kbd>⌘</kbd><kbd>↵</kbd> save <span class="hint-dot">·</span> <kbd>⌘</kbd><kbd>⇧</kbd><kbd>C</kbd> copy link</span>
+              <span id="status" role="status" aria-live="polite">Ready when you are.</span>
+            </div>
+          </section>
+          <section class="bottom-bar" aria-label="Paste actions">
+            <div class="bottom-note"><span class="lock" aria-hidden="true">⌑</span><span>No account. No feed. Anyone with the link can read it.</span></div>
+            <div class="actions">
+              <button class="quiet-button" id="copy-raw" type="button" disabled>Copy text</button>
+              <button class="quiet-button" id="copy-raw-link" type="button" disabled>Raw link</button>
+              <button class="save-button" id="save" type="button">Save paste <span aria-hidden="true">↗</span></button>
+            </div>
+          </section>
+          <p class="limit-note">Plain text · up to 256 KiB · 1,024 pastes total</p>
+        </main>
+        <footer><span>Made for the words between everything else.</span><a href="/" id="home-link">paste, simply</a></footer>
+      </body>
+    </html>
+    """)
+pub struct HomePage {}
+
+@derive(artery.D1) @artery.binding("PASTES")
+pub service Pastes {
+    fn query(sql: str, params: Vec<artery.Value>) -> Vec<artery.Row> fails { artery.BindingError };
+    fn run(sql: str, params: Vec<artery.Value>) -> artery.D1Run fails { artery.BindingError };
+}
+
+@derive(artery.Routes)
+pub service App {
+    @artery.get("/")
+    fn home() -> artery.Response
+
+    @artery.get("/paste/{key}")
+    fn permalink(key: str) -> artery.Response
+
+    @artery.post("/documents")
+    fn create(req: artery.Request) -> artery.Response fails { artery.BindingError }
+
+    @artery.get("/documents/{key}")
+    fn read(key: str) -> artery.Response fails { artery.BindingError }
+
+    @artery.get("/raw/{key}")
+    fn raw(key: str) -> artery.Response fails { artery.BindingError }
+}
+
+pub layer App.Live: App needs { Pastes, artery.RequestData } {
+    fn home() -> artery.Response {
+        artery.Response.html(200, artery.render(HomePage {}))
+    }
+
+    fn permalink(key: str) -> artery.Response {
+        if !valid_key(key) { return fail_response(404, "Paste not found.") }
+        artery.Response.html(200, artery.render(HomePage {}))
+    }
+
+    fn create(req: artery.Request) -> artery.Response fails { artery.BindingError } {
+        if req.body.len() > 262144 { return fail_response(413, "Paste is larger than 256 KiB.") }
+        let text: str = try { std.text.from_utf8_slice(req.body.view_of())? } catch {
+            std.Malformed { .. } => return fail_response(400, "Paste must be valid UTF-8.")
+        }
+        let key: str = req.header("x-paste-key") ?? ""
+        if !valid_key(key) { return fail_response(400, "A valid paste key is required.") }
+        init_schema()?
+        let insert = Pastes.run("INSERT OR IGNORE INTO pastes (key, body) SELECT ?, ? WHERE (SELECT COUNT(*) FROM pastes) < 1024", [
+            artery.Value.Text { value: key.clone() }, artery.Value.Text { value: text },
+        ])?
+        if insert.changes != 1 {
+            let count = Pastes.query("SELECT COUNT(*) AS count FROM pastes", [])?
+            if count.len() > 0 && count[0].int("count") >= 1024 { return fail_response(507, "Paste storage is full.") }
+            return fail_response(409, "Paste key already exists.")
+        }
+        json_response(201, "{\"key\":\"$key\"}")
+    }
+
+    fn read(key: str) -> artery.Response fails { artery.BindingError } {
+        if !valid_key(key) { return fail_response(404, "Paste not found.") }
+        let text: str = match find_text(key)? {
+            .Some(value) => value,
+            .None => return fail_response(404, "Paste not found."),
+        }
+        let res: artery.Response = artery.Response.text(200, text)
+        res.headers.set("cache-control", "no-store")
+        res.headers.set("x-content-type-options", "nosniff")
+        res
+    }
+
+    fn raw(key: str) -> artery.Response fails { artery.BindingError } {
+        if !valid_key(key) { return fail_response(404, "Paste not found.") }
+        let text: str = match find_text(key)? {
+            .Some(value) => value,
+            .None => return fail_response(404, "Paste not found."),
+        }
+        let res: artery.Response = artery.Response.text(200, text)
+        res.headers.set("content-type", "text/plain; charset=utf-8")
+        res.headers.set("x-content-type-options", "nosniff")
+        res.headers.set("content-security-policy", "default-src 'none'; sandbox")
+        res.headers.set("cache-control", "no-store")
+        res
+    }
+}
+
+priv fn init_schema() needs { Pastes } fails { artery.BindingError } {
+    let _ = Pastes.run("CREATE TABLE IF NOT EXISTS pastes (key TEXT PRIMARY KEY, body TEXT NOT NULL)", [])?
+}
+
+priv fn find_text(key: str) -> Option<str> needs { Pastes } fails { artery.BindingError } {
+    init_schema()?
+    let rows = Pastes.query("SELECT body FROM pastes WHERE key = ? LIMIT 1", [
+        artery.Value.Text { value: key.clone() },
+    ])?
+    if rows.len() == 0 { return .None }
+    .Some(rows[0].text("body"))
+}
+
+priv fn valid_key(key: str) -> bool {
+    if key.len() != 32 { return false }
+    for i in 0..key.len() {
+        let c: u8 = key.byte(i)
+        if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) { return false }
+    }
+    true
+}
+
+priv fn fail_response(status: u16, message: str) -> artery.Response {
+    let res: artery.Response = artery.Response.json(status, "{\"error\":\"$message\"}")
+    res.headers.set("cache-control", "no-store")
+    res.headers.set("x-content-type-options", "nosniff")
+    res
+}
+
+priv fn json_response(status: u16, body: str) -> artery.Response {
+    let res: artery.Response = artery.Response.json(status, body)
+    res.headers.set("cache-control", "no-store")
+    res.headers.set("x-content-type-options", "nosniff")
+    res
+}

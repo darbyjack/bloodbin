@@ -1,0 +1,66 @@
+namespace paste_blood_workers
+
+priv fn request(method: str, path: str, body: [u8]) -> artery.Request {
+    let req = artery.Request.of(method, path)
+    req.body = body.to_vec()
+    req
+}
+
+priv fn key_header(move req: artery.Request, key: str) -> artery.Request {
+    req.headers.set("x-paste-key", key)
+    req
+}
+
+test "create stores a bounded UTF-8 paste with the supplied edge key" {
+    provide { artery.Testing, Pastes.Memory, App.Live } {
+        let req = key_header(request("POST", "/documents", std.bytes.of_str("hello\n世界 <script>")), "0123456789abcdef0123456789abcdef")
+        let res = App.handle(req)
+        assert res.status == 201
+        assert res.text_body() == "{\"key\":\"0123456789abcdef0123456789abcdef\"}"
+        assert res.headers.get("cache-control") == .Some("no-store")
+        let log = artery.D1Control.log()
+        assert log.len() == 2
+        assert log[0].starts_with("CREATE TABLE IF NOT EXISTS pastes")
+        assert log[1].starts_with("INSERT OR IGNORE INTO pastes") && log[1].contains("COUNT(*)")
+    }
+}
+
+test "create refuses oversized text and malformed UTF-8 before storage" {
+    provide { artery.Testing, Pastes.Memory, App.Live } {
+        let too_big: Vec<u8> = std.Vec.filled<u8>(262145, 'x')
+        let big = key_header(request("POST", "/documents", too_big.view_of()), "0123456789abcdef0123456789abcdef")
+        let size_res = App.handle(big)
+        assert size_res.status == 413
+        assert artery.D1Control.log().len() == 0
+        let bad_utf8 = key_header(request("POST", "/documents", [0xff]), "0123456789abcdef0123456789abcdef")
+        assert App.handle(bad_utf8).status == 400
+        assert artery.D1Control.log().len() == 0
+    }
+}
+
+test "document and raw routes return text without HTML interpretation" {
+    provide { artery.Testing, Pastes.Memory, App.Live } {
+        artery.D1Control.answer(
+            "SELECT body FROM pastes WHERE key = ? LIMIT 1",
+            [artery.Row.of(["body"], [artery.Value.Text { value: "<script>alert('x')</script>\n" }])],
+        )
+        let key = "0123456789abcdef0123456789abcdef"
+        let doc = App.handle(artery.Request.of("GET", "/documents/$key"))
+        assert doc.status == 200 && doc.text_body() == "<script>alert('x')</script>\n"
+        let raw = App.handle(artery.Request.of("GET", "/raw/$key"))
+        assert raw.status == 200 && raw.text_body() == doc.text_body()
+        assert raw.headers.get("content-type") == .Some("text/plain; charset=utf-8")
+        assert raw.headers.get("x-content-type-options") == .Some("nosniff")
+        assert raw.headers.get("content-security-policy") == .Some("default-src 'none'; sandbox")
+        assert App.handle(artery.Request.of("GET", "/documents/bad")).status == 404
+    }
+}
+
+test "routes reject wrong methods and expose no listing route" {
+    provide { artery.Testing, Pastes.Memory, App.Live } {
+        assert App.handle(artery.Request.of("GET", "/documents")).status == 405
+        assert App.handle(artery.Request.of("POST", "/raw/0123456789abcdef0123456789abcdef")).status == 405
+        assert App.handle(artery.Request.of("GET", "/documents")).headers.get("allow") == .Some("POST")
+        assert App.handle(artery.Request.of("GET", "/documents/0123456789abcdef0123456789abcdef/extra")).status == 404
+    }
+}

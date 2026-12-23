@@ -1,0 +1,21 @@
+{
+	"name": "paste-blood-workers",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "artery build && wrangler dev",
+		"build": "artery build",
+		"test": "artery test",
+		"test:integration": "npm run build && node tests/local-integration.mjs",
+		"deploy": "artery build && wrangler deploy"
+	},
+	"artery": {
+		"package": "paste_blood_workers",
+		"app": "paste_blood_workers.App",
+		"layer": "paste_blood_workers.App.Live"
+	},
+	"devDependencies": {
+		"artery-workers": "0.1.0",
+		"wrangler": "4.177.0"
+	}
+}
