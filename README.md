@@ -33,6 +33,8 @@ D1's primary key and `INSERT OR IGNORE` prevent overwrites if a collision occurs
 accepts plain UTF-8 text up to 256 KiB, with a 1,024-paste total cap (256 MiB of content at most).
 The Worker wrapper counts streamed request chunks before Artery buffers them, including uploads
 without `Content-Length`; concurrent over-limit streams are rejected at the same 256 KiB bound.
+Cloudflare's HTTP ingress may reject a malformed `Content-Length` before the Worker runs; the
+application cap applies to requests that reach its counted stream reader.
 It has no listing route. Raw responses use `text/plain`,
 `nosniff`, and a sandbox CSP. The UI renders saved text with `textContent`.
 

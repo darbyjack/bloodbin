@@ -68,13 +68,14 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .unsaved.on { opacity: 1; }
 .editor-meta { gap: 8px; color: var(--muted); font: 9px ui-monospace, monospace; letter-spacing: .025em; }
 .meta-sep { color: var(--line); }
-.editor-wrap { display: flex; min-height: 390px; height: min(42vh, 480px); overflow: auto; background: var(--surface); }
-.gutter { flex: 0 0 54px; padding: 22px 12px 22px 0; overflow: hidden; border-right: 1px solid color-mix(in srgb, var(--line) 60%, transparent); color: #aaa79d; text-align: right; white-space: pre; user-select: none; font: 12px/1.75 ui-monospace, monospace; }
-textarea, .viewer { flex: 1; min-width: 0; margin: 0; padding: 20px 22px; border: 0; outline: none; background: transparent; color: var(--ink); white-space: pre; tab-size: 2; font: 12px/1.75 ui-monospace, 'SFMono-Regular', Consolas, monospace; }
+.editor-wrap { --editor-font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace; --editor-font-size: 12px; --editor-line-height: 1.75; --editor-block-padding: 20px; display: flex; min-height: 390px; height: min(42vh, 480px); overflow: auto; background: var(--surface); }
+.gutter { flex: 0 0 54px; padding: var(--editor-block-padding) 12px; overflow: hidden; border-right: 1px solid color-mix(in srgb, var(--line) 60%, transparent); color: #aaa79d; text-align: right; white-space: pre; user-select: none; font: var(--editor-font-size)/var(--editor-line-height) var(--editor-font-family); }
+textarea, .viewer { flex: 1; min-width: 0; margin: 0; padding: var(--editor-block-padding) 22px; border: 0; outline: none; background: transparent; color: var(--ink); white-space: pre; tab-size: 2; font: var(--editor-font-size)/var(--editor-line-height) var(--editor-font-family); }
 textarea { resize: none; overflow: auto; }
 textarea::placeholder { color: #aaa79d; opacity: 1; }
 .viewer { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .viewer code { font: inherit; }
+.viewer.trailing-newline code::after { content: "\200b"; }
 .editor-foot { min-height: 38px; padding: 8px 15px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); color: var(--muted); font: 10px ui-monospace, monospace; }
 .hint { display: flex; align-items: center; gap: 3px; }
 .hint-dot { padding: 0 5px; color: var(--line); }
@@ -108,9 +109,9 @@ button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px sol
   .new-button > span { font-size: 20px; }
   .new-button kbd { display: none; }
   .editor-head { padding: 0 12px; }
-  .editor-wrap { min-height: 360px; height: 57vh; }
+  .editor-wrap { --editor-font-size: 11px; --editor-block-padding: 18px; min-height: 180px; height: clamp(180px, 36svh, 320px); }
   .gutter { flex-basis: 42px; padding-right: 9px; }
-  textarea, .viewer { padding: 18px 14px; font-size: 11px; }
+  textarea, .viewer { padding-inline: 14px; }
   .editor-foot { padding: 8px 11px; font-size: 9px; }
   .hint { gap: 2px; }
   .hint kbd { min-width: 12px; }
@@ -120,6 +121,30 @@ button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px sol
   .actions button { flex: 1; }
   .limit-note { text-align: left; }
   footer { width: calc(100% - 36px); margin-top: 58px; }
+}
+
+@media (max-width: 620px) and (max-height: 700px) {
+  main { padding-top: 24px; }
+  .intro { margin-bottom: 12px; }
+  .eyebrow { margin-bottom: 5px; }
+  h1 { font-size: 32px; }
+  .subtitle { margin-top: 6px; line-height: 1.35; }
+  .editor-wrap { min-height: 150px; height: clamp(150px, 31svh, 230px); }
+  .bottom-bar { gap: 8px; }
+  footer { margin-top: 35px; }
+}
+
+@media (max-width: 620px) and (max-height: 480px) {
+  .topbar { height: 48px; }
+  main { padding-top: 8px; }
+  .intro { align-items: center; margin-bottom: 6px; }
+  .intro .eyebrow, .intro .subtitle, .new-button { display: none; }
+  h1 { font-size: 28px; }
+  .editor-wrap { min-height: 100px; height: clamp(100px, 26svh, 130px); }
+  .editor-head { height: 32px; }
+  .editor-foot { min-height: 28px; padding-block: 5px; }
+  .bottom-bar { margin-top: 8px; }
+  .bottom-note, .limit-note, footer { display: none; }
 }
 
 @media (max-width: 380px) {

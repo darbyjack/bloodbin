@@ -53,6 +53,7 @@ function setViewing(key, text) {
   pasteKey = key;
   savedText = text;
   editor.value = text;
+  viewer.classList.toggle('trailing-newline', text.endsWith('\n'));
   viewText.textContent = text;
   editor.hidden = true;
   viewer.hidden = false;
@@ -110,6 +111,7 @@ async function copy(value, label) {
 
 editor.addEventListener('input', () => { sync(); setStatus('Unsaved changes.'); });
 editor.addEventListener('scroll', () => { gutter.scrollTop = editor.scrollTop; });
+viewer.addEventListener('scroll', () => { gutter.scrollTop = viewer.scrollTop; });
 save.addEventListener('click', () => pasteKey ? copy(location.href, 'Link') : savePaste());
 newPaste.addEventListener('click', () => { history.replaceState(null, '', '/'); setEditing(); });
 copyRaw.addEventListener('click', () => copy(savedText, 'Text'));
