@@ -51,5 +51,5 @@ and set a threshold that fits the intended audience. This app does not store req
 logs. If no Cloudflare zone is in front of the Worker, add an abuse control at the platform edge
 before opening the service broadly.
 
-Artery 0.1.0 documents Blood 0.0.19. This workspace is pinned to Blood 0.0.23; compatibility has not
-been rechecked against this pair. Both projects are pre-alpha.
+Artery 0.1.0 documents Blood 0.0.19. This app builds and passes its four native tests and local
+Workerd+D1 integration suite with Blood 0.0.23 and artery-workers 0.1.0. Both projects are pre-alpha.
