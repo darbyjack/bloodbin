@@ -7,13 +7,13 @@ and the Workers host. CSS and a small DOM adapter are static assets. Editing use
 
 ## Local setup
 
-Use Blood **0.0.20**, Node.js 24 or newer, Clang 16 or newer, and `wasm-ld` on `PATH`.
-Install Blood from the matching [v0.0.20 release](https://github.com/anomalyco/blood/releases/tag/v0.0.20),
+Use Blood **0.0.23**, Node.js 24 or newer, Clang 16 or newer, and `wasm-ld` on `PATH`.
+Install Blood from the matching [v0.0.23 release](https://github.com/anomalyco/blood/releases/tag/v0.0.23),
 then run:
 
 ```sh
 npm ci
-blood --version              # blood 0.0.20
+blood --version              # blood 0.0.23
 npm test                     # native Blood / Artery tests
 npm run test:integration     # real local workerd + D1
 npm run dev                  # http://localhost:8787
@@ -38,7 +38,7 @@ application cap applies to requests that reach its counted stream reader.
 It has no listing route. Raw responses use `text/plain`,
 `nosniff`, and a sandbox CSP. The UI renders saved text with `textContent`.
 
-The official Blood 0.0.20 `ui.web` package is not used for this editor. Its README describes a
+The official Blood `ui.web` package is not used for this editor. Its README describes a
 `ui.App` surface rendered through canvas layers plus an accessibility projection and input/edit
 bridge; the browser host creates two canvas overlays, and its editor bridge maps DOM editing into
 the surface protocol. That would replace the native full-document text area with a canvas-backed
@@ -51,5 +51,5 @@ and set a threshold that fits the intended audience. This app does not store req
 logs. If no Cloudflare zone is in front of the Worker, add an abuse control at the platform edge
 before opening the service broadly.
 
-Artery 0.1.0 documents Blood 0.0.19; this app is pinned to Blood 0.0.20 and its tests/build have
-been checked against that pair. Both projects are pre-alpha.
+Artery 0.1.0 documents Blood 0.0.19. This app builds and passes its four native tests and local
+Workerd+D1 integration suite with Blood 0.0.23 and artery-workers 0.1.0. Both projects are pre-alpha.

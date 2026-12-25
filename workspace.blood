@@ -1,5 +1,5 @@
 // app/ is yours; .artery/ is written by artery (links to the framework, and the Worker's entry).
 Workspace {
-    toolchain: "0.0.20"
+    toolchain: "0.0.23"
     members: ["app", ".artery/artery", ".artery/artery_host", ".artery/worker"]
 }
